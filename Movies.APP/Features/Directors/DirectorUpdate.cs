@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Movies.APP.Domain;
 using Movies.Core.Domain;
 using Movies.Core.Models;
@@ -9,11 +10,11 @@ namespace Movies.APP.Features.Directors;
 
 public class DirectorUpdateRequest : Record, IRequest<CommandResponse>
 {
-    [Required]
-    public string FirstName { get; set; } = string.Empty;
+    [Required, StringLength(50)]
+    public string FirstName { get; set; }
 
-    [Required]
-    public string LastName { get; set; } = string.Empty;
+    [Required, StringLength(50)]
+    public string LastName { get; set; }
 
     public bool IsRetired { get; set; }
 }
@@ -21,7 +22,7 @@ public class DirectorUpdateRequest : Record, IRequest<CommandResponse>
 public class DirectorUpdateHandler : DbService<Director>,
     IRequestHandler<DirectorUpdateRequest, CommandResponse>
 {
-    public DirectorUpdateHandler(MoviesDb db) : base(db)
+    public DirectorUpdateHandler(DbContext db) : base(db)
     {
     }
 
@@ -29,17 +30,22 @@ public class DirectorUpdateHandler : DbService<Director>,
         DirectorUpdateRequest request,
         CancellationToken cancellationToken)
     {
-        var director = await DbSingleAsync(request.Id, cancellationToken);
+        if (await DbQuery().AnyAsync(d => d.Id != request.Id &&
+            d.FirstName == request.FirstName.Trim() &&
+            d.LastName == request.LastName.Trim(), cancellationToken))
+            return Error("Director with the same full name exists!");
 
-        if (director is null)
+        var directorEntity = await DbSingleAsync(request.Id, cancellationToken);
+
+        if (directorEntity is null)
             return Error("Director not found!");
 
-        director.FirstName = request.FirstName.Trim();
-        director.LastName = request.LastName.Trim();
-        director.IsRetired = request.IsRetired;
+        directorEntity.FirstName = request.FirstName.Trim();
+        directorEntity.LastName = request.LastName.Trim();
+        directorEntity.IsRetired = request.IsRetired;
 
-        await DbUpdateAsync(director, cancellationToken);
+        await DbUpdateAsync(directorEntity, cancellationToken);
 
-        return Success(director.Id, "Director updated successfully.");
+        return Success(directorEntity.Id, "Director updated successfully.");
     }
 }

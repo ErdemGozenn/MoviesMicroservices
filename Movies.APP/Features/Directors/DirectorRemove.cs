@@ -14,30 +14,29 @@ public class DirectorRemoveRequest : Record, IRequest<CommandResponse>
 public class DirectorRemoveHandler : DbService<Director>,
     IRequestHandler<DirectorRemoveRequest, CommandResponse>
 {
-    private readonly MoviesDb _moviesDb;
-
-    public DirectorRemoveHandler(MoviesDb db) : base(db)
+    public DirectorRemoveHandler(DbContext db) : base(db)
     {
-        _moviesDb = db;
+    }
+
+    protected override IQueryable<Director> DbQuery()
+    {
+        return base.DbQuery().Include(directorEntity => directorEntity.Movies);
     }
 
     public async Task<CommandResponse> Handle(
         DirectorRemoveRequest request,
         CancellationToken cancellationToken)
     {
-        var director = await DbSingleAsync(request.Id, cancellationToken);
+        var directorEntity = await DbSingleAsync(request.Id, cancellationToken);
 
-        if (director is null)
+        if (directorEntity is null)
             return Error("Director not found!");
 
-        var hasMovies = await _moviesDb.Movies
-            .AnyAsync(movie => movie.DirectorId == request.Id, cancellationToken);
+        if (directorEntity.Movies.Any())
+            return Error("Director has relational movies!");
 
-        if (hasMovies)
-            return Error("Director has movies and cannot be deleted.");
+        await DbRemoveAsync(directorEntity, cancellationToken);
 
-        await DbRemoveAsync(director, cancellationToken);
-
-        return Success(director.Id, "Director deleted successfully.");
+        return Success(directorEntity.Id, "Director deleted successfully.");
     }
 }

@@ -10,63 +10,49 @@ namespace Movies.APP.Features.Movies;
 
 public class MovieAddRequest : Record, IRequest<CommandResponse>
 {
-    [Required]
-    public string Name { get; set; } = string.Empty;
+    [Required(ErrorMessage = "{0} is required!")]
+    [StringLength(100, MinimumLength = 1,
+        ErrorMessage = "{0} must be minimum {2} maximum {1} characters!")]
+    public string Name { get; set; }
 
     public DateTime? ReleaseDate { get; set; }
-    public decimal TotalRevenue { get; set; }
 
-    [Range(1, int.MaxValue)]
-    public int DirectorId { get; set; }
+    [Required(ErrorMessage = "{0} is required!")]
+    public decimal? TotalRevenue { get; set; }
 
-    public List<int> GenreIds { get; set; } = new();
+    [Required(ErrorMessage = "{0} is required!")]
+    public int? DirectorId { get; set; }
+
+    [Required(ErrorMessage = "At least one genre is required!")]
+    public List<int> GenreIds { get; set; }
 }
 
 public class MovieAddHandler : DbService<Movie>,
     IRequestHandler<MovieAddRequest, CommandResponse>
 {
-    private readonly MoviesDb _moviesDb;
-
-    public MovieAddHandler(MoviesDb db) : base(db)
+    public MovieAddHandler(DbContext db) : base(db)
     {
-        _moviesDb = db;
     }
 
     public async Task<CommandResponse> Handle(
         MovieAddRequest request,
         CancellationToken cancellationToken)
     {
-        var genreIds = (request.GenreIds ?? new List<int>())
-            .Distinct()
-            .ToList();
+        if (await DbQuery().AnyAsync(m =>
+            m.Name == request.Name.Trim(), cancellationToken))
+            return Error("Movie with the same name exists!");
 
-        if (!await _moviesDb.Directors.AnyAsync(
-                director => director.Id == request.DirectorId,
-                cancellationToken))
-        {
-            return Error("Director not found!");
-        }
-
-        var existingGenreCount = await _moviesDb.Genres
-            .CountAsync(genre => genreIds.Contains(genre.Id), cancellationToken);
-
-        if (existingGenreCount != genreIds.Count)
-        {
-            return Error("One or more genres were not found!");
-        }
-        var movie = new Movie
+        var movieEntity = new Movie
         {
             Name = request.Name.Trim(),
             ReleaseDate = request.ReleaseDate,
-            TotalRevenue = request.TotalRevenue,
-            DirectorId = request.DirectorId,
-            MovieGenres = genreIds
-                .Select(genreId => new MovieGenre { GenreId = genreId })
-                .ToList()
+            TotalRevenue = request.TotalRevenue ?? 0,
+            DirectorId = request.DirectorId ?? 0,
+            GenreIds = request.GenreIds
         };
 
-        await DbAddAsync(movie, cancellationToken);
+        await DbAddAsync(movieEntity, cancellationToken);
 
-        return Success(movie.Id, "Movie created successfully.");
+        return Success(movieEntity.Id, "Movie created successfully.");
     }
 }

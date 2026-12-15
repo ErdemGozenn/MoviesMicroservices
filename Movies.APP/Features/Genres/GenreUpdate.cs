@@ -10,52 +10,34 @@ namespace Movies.APP.Features.Genres;
 
 public class GenreUpdateRequest : Record, IRequest<CommandResponse>
 {
-    [Required]
-    public string Name { get; set; } = string.Empty;
-
-    public List<int> MovieIds { get; set; } = new();
+    [Required, StringLength(25)]
+    public string Name { get; set; }
 }
 
 public class GenreUpdateHandler : DbService<Genre>,
     IRequestHandler<GenreUpdateRequest, CommandResponse>
 {
-    private readonly MoviesDb _moviesDb;
-
-    public GenreUpdateHandler(MoviesDb db) : base(db)
+    public GenreUpdateHandler(DbContext db) : base(db)
     {
-        _moviesDb = db;
     }
-
-    protected override IQueryable<Genre> DbQuery()
-        => base.DbQuery().Include(genre => genre.MovieGenres);
 
     public async Task<CommandResponse> Handle(
         GenreUpdateRequest request,
         CancellationToken cancellationToken)
     {
-        var genre = await DbSingleAsync(request.Id, cancellationToken);
+        if (await DbQuery().AnyAsync(genreEntity => genreEntity.Id != request.Id &&
+            genreEntity.Name == request.Name.Trim(), cancellationToken))
+            return Error($"{request.Name} genre exists!");
 
-        if (genre is null)
+        var genreEntity = await DbSingleAsync(request.Id, cancellationToken);
+
+        if (genreEntity is null)
             return Error("Genre not found!");
 
-        var movieIds = (request.MovieIds ?? new List<int>())
-            .Distinct()
-            .ToList();
+        genreEntity.Name = request.Name.Trim();
 
-        var existingMovieCount = await _moviesDb.Movies
-            .CountAsync(movie => movieIds.Contains(movie.Id), cancellationToken);
+        await DbUpdateAsync(genreEntity, cancellationToken);
 
-        if (existingMovieCount != movieIds.Count)
-            return Error("One or more movies were not found!");
-
-        genre.Name = request.Name.Trim();
-        genre.MovieGenres.Clear();
-
-        foreach (var movieId in movieIds)
-            genre.MovieGenres.Add(new MovieGenre { MovieId = movieId });
-
-        await DbUpdateAsync(genre, cancellationToken);
-
-        return Success(genre.Id, "Genre updated successfully.");
+        return Success(genreEntity.Id, $"{genreEntity.Name} genre updated successfully.");
     }
 }

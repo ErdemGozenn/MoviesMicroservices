@@ -10,70 +10,55 @@ namespace Movies.APP.Features.Movies;
 
 public class MovieUpdateRequest : Record, IRequest<CommandResponse>
 {
-    [Required]
-    public string Name { get; set; } = string.Empty;
+    [Required, StringLength(100, MinimumLength = 1)]
+    public string Name { get; set; }
 
     public DateTime? ReleaseDate { get; set; }
-    public decimal TotalRevenue { get; set; }
 
-    [Range(1, int.MaxValue)]
-    public int DirectorId { get; set; }
+    [Required]
+    public decimal? TotalRevenue { get; set; }
 
-    public List<int> GenreIds { get; set; } = new();
+    [Required]
+    public int? DirectorId { get; set; }
+
+    [Required]
+    public List<int> GenreIds { get; set; }
 }
 
 public class MovieUpdateHandler : DbService<Movie>,
     IRequestHandler<MovieUpdateRequest, CommandResponse>
 {
-    private readonly MoviesDb _moviesDb;
-
-    public MovieUpdateHandler(MoviesDb db) : base(db)
+    public MovieUpdateHandler(DbContext db) : base(db)
     {
-        _moviesDb = db;
     }
 
     protected override IQueryable<Movie> DbQuery()
-        => base.DbQuery().Include(movie => movie.MovieGenres);
+        => base.DbQuery().Include(m => m.MovieGenres);
 
     public async Task<CommandResponse> Handle(
         MovieUpdateRequest request,
         CancellationToken cancellationToken)
     {
-        var movie = await DbSingleAsync(request.Id, cancellationToken);
+        if (await DbQuery().AnyAsync(m => m.Id != request.Id &&
+            m.Name == request.Name.Trim(), cancellationToken))
+            return Error("Movie with the same name exists!");
 
-        if (movie is null)
+        var movieEntity = await DbSingleAsync(request.Id, cancellationToken);
+
+        if (movieEntity is null)
             return Error("Movie not found!");
 
-        if (!await _moviesDb.Directors.AnyAsync(
-                director => director.Id == request.DirectorId,
-                cancellationToken))
-        {
-            return Error("Director not found!");
-        }
+        if (request.GenreIds is not null)
+            DbRemove(movieEntity.MovieGenres);
 
-        var genreIds = (request.GenreIds ?? new List<int>())
-            .Distinct()
-            .ToList();
+        movieEntity.Name = request.Name.Trim();
+        movieEntity.ReleaseDate = request.ReleaseDate;
+        movieEntity.TotalRevenue = request.TotalRevenue ?? 0;
+        movieEntity.DirectorId = request.DirectorId ?? 0;
+        movieEntity.GenreIds = request.GenreIds;
 
-        var existingGenreCount = await _moviesDb.Genres
-            .CountAsync(genre => genreIds.Contains(genre.Id), cancellationToken);
+        await DbUpdateAsync(movieEntity, cancellationToken);
 
-        if (existingGenreCount != genreIds.Count)
-            return Error("One or more genres were not found!");
-
-        movie.Name = request.Name.Trim();
-        movie.ReleaseDate = request.ReleaseDate;
-        movie.TotalRevenue = request.TotalRevenue;
-        movie.DirectorId = request.DirectorId;
-
-        movie.MovieGenres.Clear();
-        foreach (var genreId in genreIds)
-        {
-            movie.MovieGenres.Add(new MovieGenre { GenreId = genreId });
-        }
-
-        await DbUpdateAsync(movie, cancellationToken);
-
-        return Success(movie.Id, "Movie updated successfully.");
+        return Success(movieEntity.Id, "Movie updated successfully!");
     }
 }

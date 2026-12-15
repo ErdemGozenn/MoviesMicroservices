@@ -1,13 +1,18 @@
 using Movies.Core.Domain;
 using System.ComponentModel.DataAnnotations;
-namespace Movies.APP.Domain;
 
-public class Director:Record
+namespace Movies.APP.Domain
 {
-    [Required]
-    public string FirstName { get; set; } = string.Empty;
-    [Required]
-    public string LastName { get; set; } = string.Empty;
-    public bool IsRetired { get; set; }
-    public List<Movie> Movies { get; set; } = new();
+    public class Director : Record
+    {
+        [Required, StringLength(50)]
+        public string FirstName { get; set; }
+
+        [Required, StringLength(50)]
+        public string LastName { get; set; }
+
+        public bool IsRetired { get; set; }
+
+        public List<Movie> Movies { get; set; } = new();
+    }
 }

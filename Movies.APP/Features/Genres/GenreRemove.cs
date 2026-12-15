@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Movies.APP.Domain;
 using Movies.Core.Domain;
 using Movies.Core.Models;
@@ -13,21 +14,28 @@ public class GenreRemoveRequest : Record, IRequest<CommandResponse>
 public class GenreRemoveHandler : DbService<Genre>,
     IRequestHandler<GenreRemoveRequest, CommandResponse>
 {
-    public GenreRemoveHandler(MoviesDb db) : base(db)
+    public GenreRemoveHandler(DbContext db) : base(db)
     {
+    }
+
+    protected override IQueryable<Genre> DbQuery()
+    {
+        return base.DbQuery().Include(g => g.MovieGenres);
     }
 
     public async Task<CommandResponse> Handle(
         GenreRemoveRequest request,
         CancellationToken cancellationToken)
     {
-        var genre = await DbSingleAsync(request.Id, cancellationToken);
+        var genreEntity = await DbSingleAsync(request.Id, cancellationToken);
 
-        if (genre is null)
+        if (genreEntity is null)
             return Error("Genre not found!");
 
-        await DbRemoveAsync(genre, cancellationToken);
+        DbRemove(genreEntity.MovieGenres);
 
-        return Success(genre.Id, "Genre deleted successfully.");
+        await DbRemoveAsync(genreEntity, cancellationToken);
+
+        return Success(genreEntity.Id, $"{genreEntity.Name} genre deleted successfully.");
     }
 }

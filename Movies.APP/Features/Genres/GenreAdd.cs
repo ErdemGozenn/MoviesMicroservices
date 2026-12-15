@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Movies.APP.Domain;
 using Movies.Core.Domain;
 using Movies.Core.Models;
@@ -9,14 +10,14 @@ namespace Movies.APP.Features.Genres;
 
 public class GenreAddRequest : Record, IRequest<CommandResponse>
 {
-    [Required]
-    public string Name { get; set; } = string.Empty;
+    [Required, StringLength(25)]
+    public string Name { get; set; }
 }
 
 public class GenreAddHandler : DbService<Genre>,
     IRequestHandler<GenreAddRequest, CommandResponse>
 {
-    public GenreAddHandler(MoviesDb db) : base(db)
+    public GenreAddHandler(DbContext db) : base(db)
     {
     }
 
@@ -24,13 +25,17 @@ public class GenreAddHandler : DbService<Genre>,
         GenreAddRequest request,
         CancellationToken cancellationToken)
     {
-        var genre = new Genre
+        if (await DbQuery().AnyAsync(genreEntity =>
+            genreEntity.Name == request.Name.Trim(), cancellationToken))
+            return Error(request.Name + " genre exists!");
+
+        var genreEntity = new Genre
         {
             Name = request.Name.Trim()
         };
 
-        await DbAddAsync(genre, cancellationToken);
+        await DbAddAsync(genreEntity, cancellationToken);
 
-        return Success(genre.Id, "Genre created successfully.");
+        return Success(genreEntity.Id, genreEntity.Name + " genre created successfully.");
     }
 }

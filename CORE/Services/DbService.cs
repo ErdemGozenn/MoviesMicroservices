@@ -15,14 +15,14 @@ public abstract class DbService<TEntity>:Service, IDisposable where TEntity: Rec
     protected virtual IQueryable<TEntity> DbQuery()
         => _db.Set<TEntity>().AsNoTracking();
     
-    protected async Task<TEntity?> DbSingleAsync(
+    protected async Task<TEntity> DbSingleAsync(
         int id,
         CancellationToken cancellationToken = default)
         => await DbQuery().AsTracking()
             .SingleOrDefaultAsync(entity => entity.Id == id, cancellationToken);
     
     
-    protected async Task<TEntity?> DbSingleAsync(
+    protected async Task<TEntity> DbSingleAsync(
         Expression<Func<TEntity, bool>> predicate,
         CancellationToken cancellationToken = default)
         => await DbQuery().AsTracking()
