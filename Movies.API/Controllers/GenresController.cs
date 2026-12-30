@@ -1,8 +1,9 @@
 #nullable disable
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MediatR;
-using Movies.Core.Models;
+using CORE.Models;
 using Movies.APP.Features.Genres;
 
 //Generated from Custom Microservices Template.
@@ -10,6 +11,7 @@ namespace Movies.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class GenresController : ControllerBase
     {
         private readonly ILogger<GenresController> _logger;
@@ -74,6 +76,7 @@ namespace Movies.API.Controllers
 
 		// POST: api/Genres
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Post(GenreAddRequest request)
         {
             try
@@ -106,6 +109,7 @@ namespace Movies.API.Controllers
 
         // PUT: api/Genres
         [HttpPut]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Put(GenreUpdateRequest request)
         {
             try
@@ -138,6 +142,7 @@ namespace Movies.API.Controllers
 
         // DELETE: api/Genres/5
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Delete(int id)
         {
             try

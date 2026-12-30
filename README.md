@@ -1,44 +1,59 @@
 # Movies Microservices
 
-An ASP.NET Core Web API project that provides CRUD operations for movies, directors, and genres. The application uses .NET 8, Entity Framework Core, SQLite, and MediatR.
+An ASP.NET Core Web API microservices solution (.NET 8, Entity Framework Core, SQLite, MediatR, JWT Authentication + Refresh Token, Role-Based Authorization, and Ocelot API Gateway) built according to the CTIS 465 Project Development Steps and course guide.
 
-## Project Structure
+## Project Structure (6 Projects)
 
-- **CORE**: shared base classes and services
-- **Movies.APP**: entity classes, database context, and MediatR request/handler classes
-- **Movies.API**: REST API controllers, Swagger, and application startup configuration
+- **CORE**: Shared base classes (`Record`, `CommandResponse`, `Service`, `DbService<TEntity>`) and JWT authentication models/services (`CORE.Authentication`).
+- **Movies.APP**: Domain entities (`Movie`, `Director`, `Genre`, `MovieGenre`), `MoviesDb`, and MediatR CRUD features.
+- **Movies.API**: REST API controllers (`Movies`, `Directors`, `Genres`), JWT Bearer validation, Swagger (with Bearer Authorize button), and CORS.
+- **Users.APP**: Domain entities (`User`, `Role`, `Status`, `UserRole`), `UsersDb`, authentication handlers (`Token`, `RefreshToken`), and CRUD features.
+- **Users.API**: JWT token issuer (`POST /api/Token`, `POST /api/RefreshToken`) and Users/Roles/Statuses endpoints.
+- **Gateway.API**: Ocelot API Gateway routing requests to `Movies.API` and `Users.API`.
 
-## Data Model
+## Ports
 
-- A **Director** can direct multiple **Movies**.
-- **Movies** and **Genres** have a many-to-many relationship through `MovieGenre`.
+| Service | HTTPS | HTTP | Swagger |
+|---|---|---|---|
+| **Movies.API** | `https://localhost:7079` | `http://localhost:5079` | `https://localhost:7079/swagger` |
+| **Users.API** | `https://localhost:7124` | `http://localhost:5223` | `https://localhost:7124/swagger` |
+| **Gateway.API** | `https://localhost:7123` | `http://localhost:5225` | *(Ocelot reverse proxy)* |
 
-## Requirements
-
-- .NET 8 SDK
-- Rider or .NET CLI
-
-## Run the Application
-
-Open `MoviesMicroservices.sln` in Rider and run the **Movies.API: http** configuration. Swagger is available at:
-
-`http://localhost:5079/swagger/index.html`
-
-To run from a terminal, execute these commands from the solution directory:
+## Run the Solution
 
 ```bash
-dotnet restore MoviesMicroservices.sln
-dotnet run --project Movies.API/Movies.API.csproj
+dotnet build MoviesMicroservices.sln
 ```
 
-## API Endpoints
+Start all three APIs (in separate terminals or via Multiple Startup Projects in Visual Studio / Rider):
 
-The Swagger UI provides GET, POST, PUT, and DELETE operations for Movies, Directors, and Genres. An example HTTP request is available in `Movies.API/Movies.API.http`.
+```bash
+dotnet run --project Users.API --launch-profile https
+dotnet run --project Movies.API --launch-profile https
+dotnet run --project Gateway.API --launch-profile https
+```
 
-## Database
+## JWT Credentials (Seeded in `UsersDB.db`)
 
-The SQLite database is stored in `Movies.API/MoviesDB.db`. The included database contains sample records; changes made through the API are saved to this local file.
+- **Admin:** `{"userName": "admin", "password": "admin"}`
+- **User:** `{"userName": "user", "password": "user"}`
 
-## Scope
+Note: `JwtAuthService` returns `"jwt": "Bearer eyJ..."` (already prefixed with `Bearer `). Do not prepend a second `Bearer ` in Swagger's Authorize dialog.
 
-This version covers the CRUD and API endpoint creation/testing stages of the project requirements. JWT authentication, role-based authorization, and a Gateway are not included in this version.
+## Authorization Rules (`Movies.API`)
+
+| Controller | `GET` (list) | `GET /{id}` | `POST` / `PUT` / `DELETE` |
+|---|---|---|---|
+| `MoviesController` | `[AllowAnonymous]` | `[Authorize]` | `[Authorize(Roles = "Admin")]` |
+| `DirectorsController` | `[Authorize]` | `[Authorize]` | `[Authorize(Roles = "Admin")]` |
+| `GenresController` | `[Authorize]` | `[Authorize]` | `[Authorize(Roles = "Admin")]` |
+
+## Gateway Routes (`ocelot.json`)
+
+- `/api/movies`, `/api/movies/{everything}` → `https://localhost:7079`
+- `/api/directors`, `/api/directors/{everything}` → `https://localhost:7079`
+- `/api/genres`, `/api/genres/{everything}` → `https://localhost:7079`
+- `/api/Token`, `/api/RefreshToken` → `https://localhost:7124`
+- `/api/users`, `/api/users/{everything}` → `https://localhost:7124`
+- `/api/roles`, `/api/roles/{everything}` → `https://localhost:7124`
+- `/api/statuses`, `/api/statuses/{everything}` → `https://localhost:7124`

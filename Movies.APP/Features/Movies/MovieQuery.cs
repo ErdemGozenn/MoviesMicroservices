@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Movies.APP.Domain;
 using Movies.APP.Features.Directors;
 using Movies.APP.Features.Genres;
-using Movies.Core.Domain;
-using Movies.Core.Services;
+using CORE.Domain;
+using CORE.Services;
 
 namespace Movies.APP.Features.Movies;
 
@@ -18,6 +18,7 @@ public class MovieQueryResponse : Record
     public DateTime? ReleaseDate { get; set; }
     public decimal TotalRevenue { get; set; }
     public int DirectorId { get; set; }
+    public List<int> GenreIds { get; set; }
 
     public string ReleaseDateR { get; set; }
     public string TotalRevenueR { get; set; }
@@ -55,6 +56,7 @@ public class MovieQueryHandler : DbService<Movie>,
             ReleaseDate = m.ReleaseDate,
             TotalRevenue = m.TotalRevenue,
             DirectorId = m.DirectorId,
+            GenreIds = m.MovieGenres.Select(mg => mg.GenreId).ToList(),
             ReleaseDateR = m.ReleaseDate.HasValue
                 ? m.ReleaseDate.Value.ToShortDateString()
                 : string.Empty,

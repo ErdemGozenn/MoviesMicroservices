@@ -1,4 +1,4 @@
-using Movies.Core.Domain;
+using CORE.Domain;
 
 namespace Movies.APP.Domain
 {

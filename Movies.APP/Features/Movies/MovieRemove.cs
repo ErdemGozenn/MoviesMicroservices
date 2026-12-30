@@ -1,9 +1,9 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Movies.APP.Domain;
-using Movies.Core.Domain;
-using Movies.Core.Models;
-using Movies.Core.Services;
+using CORE.Domain;
+using CORE.Models;
+using CORE.Services;
 
 namespace Movies.APP.Features.Movies;
 

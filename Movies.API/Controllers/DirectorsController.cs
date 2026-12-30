@@ -1,8 +1,9 @@
 #nullable disable
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MediatR;
-using Movies.Core.Models;
+using CORE.Models;
 using Movies.APP.Features.Directors;
 
 //Generated from Custom Microservices Template.
@@ -10,6 +11,7 @@ namespace Movies.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class DirectorsController : ControllerBase
     {
         private readonly ILogger<DirectorsController> _logger;
@@ -74,6 +76,7 @@ namespace Movies.API.Controllers
 
 		// POST: api/Directors
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Post(DirectorAddRequest request)
         {
             try
@@ -106,6 +109,7 @@ namespace Movies.API.Controllers
 
         // PUT: api/Directors
         [HttpPut]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Put(DirectorUpdateRequest request)
         {
             try
@@ -138,6 +142,7 @@ namespace Movies.API.Controllers
 
         // DELETE: api/Directors/5
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Delete(int id)
         {
             try
